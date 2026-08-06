@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>קוֹרְאִים וּמְגָרְדִים!</title>
+    <!-- ייבוא פונט גוגל Rubik -->
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- ייבוא ספריית קונפטי לחגיגה בסיום -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #f0f7f4;
+            --border-color: #8dd3c7;
+            --primary-btn: #ff9f43;
+            --primary-btn-hover: #ff8f23;
+            --text-color: #333;
+        }
+
+        body { 
+            font-family: 'Rubik', sans-serif; 
+            background-color: var(--bg-color); 
+            margin: 0; 
+            padding: 16px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center;
+            min-height: 100vh;
+            user-select: none; 
+            -webkit-user-select: none;
+        }
+
+        h1 {
+            font-size: clamp(1.6rem, 4vw, 2.4rem); 
+            color: var(--text-color);
+            margin-bottom: 16px; 
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .level-selection {
+            display: flex;
+            flex-direction: column;
+            gap: 16px; 
+            margin-top: 16px; 
+            width: 100%;
+            max-width: 324px; 
+            align-items: center;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .level-selection h2 {
+            margin: 0;
+            color: #555;
+            font-size: 1.2rem; 
+        }
+
+        .level-btn {
+            width: 100%;
+            padding: 16px; 
+            font-size: 1.45rem; 
+            font-weight: 900;
+            color: #fff;
+            background-color: var(--primary-btn);
+            border: 3px solid #fff; 
+            border-radius: 16px; 
+            cursor: pointer;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .level-btn:hover, .level-btn:active {
+            background-color: var(--primary-btn-hover);
+            transform: scale(1.05);
+            box-shadow: 0 12px 20px rgba(0,0,0,0.2);
+        }
+
+        .level-btn:nth-child(2) { background-color: #48dbfb; }
+        .level-btn:nth-child(2):hover { background-color: #0abde3; }
+        .level-btn:nth-child(3) { background-color: #1dd1a1; }
+        .level-btn:nth-child(3):hover { background-color: #10ac84; }
+        .level-btn:nth-child(4) { background-color: #ff6b6b; }
+        .level-btn:nth-child(4):hover { background-color: #ee5253; }
+
+        .game-area {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .game-grid { 
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr); 
+            gap: 16px; 
+            max-width: 720px; 
+            width: 100%; 
+        }
+        
+        @media (max-width: 768px) { 
+            .game-grid { grid-template-columns: repeat(2, 1fr); gap: 11px; } 
+        }
+
+        .scratch-card-container { 
+            position: relative; 
+            aspect-ratio: 1 / 1; 
+            background-color: #fff; 
+            border: 3px solid var(--border-color); 
+            border-radius: 16px; 
+            overflow: hidden; 
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1); 
+        }
+        
+        .card-under-layer { 
+            position: absolute; 
+            top: 0; left: 0; width: 100%; height: 100%; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: flex-start; 
+            padding-top: 11px; 
+            box-sizing: border-box;
+        }
+        
+        .small-word { 
+            font-size: clamp(1rem, 3vw, 1.45rem); 
+            font-weight: 900; 
+            color: var(--text-color); 
+            margin-bottom: 4px; 
+            z-index: 1;
+        }
+        
+        .image-wrapper {
+            width: 90%;
+            height: 75%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transform-origin: center bottom;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .card-image { 
+            max-width: 100%; 
+            max-height: 100%; 
+            object-fit: contain; 
+        }
+        
+        .scratch-card-container.revealed .image-wrapper {
+            transform: scale(1.15);
+        }
+
+        .scratch-canvas { 
+            position: absolute; 
+            top: 0; left: 0; width: 100%; height: 100%; 
+            cursor: crosshair; 
+            z-index: 2; 
+            transition: opacity 0.5s ease; 
+        }
+        .scratch-canvas.hidden { 
+            opacity: 0; 
+            pointer-events: none; 
+        }
+        
+        .buttons-container {
+            display: flex;
+            gap: 11px; 
+            margin-top: 24px; 
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .action-btn { 
+            padding: 9px 20px; 
+            font-size: 1rem; 
+            font-weight: bold; 
+            color: #fff; 
+            background-color: var(--text-color); 
+            border: 2px solid transparent; 
+            border-radius: 40px; 
+            cursor: pointer; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            transition: all 0.2s ease; 
+        }
+        .action-btn:hover { 
+            background-color: #555; 
+            transform: translateY(-2px); 
+        }
+
+        .action-btn.primary {
+            background-color: var(--primary-btn);
+        }
+        .action-btn.primary:hover {
+            background-color: var(--primary-btn-hover);
+        }
+
+        .action-btn.highlight { 
+            animation: pulse 1.5s infinite; 
+            background-color: #1dd1a1;
+        }
+        
+        @keyframes pulse { 
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(29, 209, 161, 0.7); } 
+            70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(29, 209, 161, 0); } 
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(29, 209, 161, 0); } 
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1 id="mainTitle">קוֹרְאִים וּמְגָרְדִים!</h1>
+
+    <!-- מסך בחירת רמות -->
+    <div class="level-selection" id="levelSelection">
+        <h2>בַּחֲרוּ רָמַת קֹשִׁי:</h2>
+        <button class="level-btn" onclick="selectLevel(1)">רָמָה 1</button>
+        <button class="level-btn" onclick="selectLevel(2)">רָמָה 2</button>
+        <button class="level-btn" onclick="selectLevel(3)">רָמָה 3</button>
+    </div>
+
+    <!-- אזור המשחק (מוסתר בהתחלה) -->
+    <div class="game-area" id="gameArea">
+        <div class="game-grid" id="gameGrid"></div>
+        <div class="buttons-container">
+            <button class="action-btn primary" id="retryBtn" onclick="initGame()">מִשְׂחָק חָדָשׁ</button>
+            <button class="action-btn" onclick="returnToLevels()">בְּחִירַת רָמָה</button>
+        </div>
+    </div>
+
+    <script>
+        // מאגר המילים והתמונות, מחולק ל-3 רמות כפי שביקשת
+        const levelsData = {
+            1: [
+                { word: "בַּד", img: "https://i.ibb.co/0jLL0Mnj/31.png" },
+                { word: "חַג", img: "https://i.ibb.co/jk7bM8Yd/30.png" },
+                { word: "קַשׁ", img: "https://i.ibb.co/fzcq1MHs/29.png" },
+                { word: "לָק", img: "https://i.ibb.co/RTGPVY6r/28.png" },
+                { word: "וָו", img: "https://i.ibb.co/rRZGxh5Z/13.png" },
+                { word: "רָצָה", img: "https://i.ibb.co/mPTB6j2/9.png" },
+                { word: "חַלָה", img: "https://i.ibb.co/zd5jCKh/8.png" },
+                { word: "חַסָה", img: "https://i.ibb.co/gbX3djb8/7.png" },
+                { word: "פָּרָה", img: "https://i.ibb.co/6fKbW4z/6.png" },
+                { word: "לָמָה", img: "https://i.ibb.co/6cPy9W4P/5.png" },
+                { word: "שָׁר", img: "https://i.ibb.co/BVyZBV53/shar.png" },
+                { word: "סַל", img: "https://i.ibb.co/YTFKrVPp/sal.png" },
+                { word: "סַב", img: "https://i.ibb.co/FbJPZ199/sav.png" },
+                { word: "רָץ", img: "https://i.ibb.co/XrRkNvH5/ratz.png" },
+                { word: "אַף", img: "https://i.ibb.co/27r3vcFP/af.png" },
+                { word: "גַב", img: "https://i.ibb.co/r1D80qF/gav.png" },
+                { word: "הַר", img: "https://i.ibb.co/xSGXNJC5/har.png" },
+                { word: "יָד", img: "https://i.ibb.co/QvcrNQ7F/yad.png" },
+                { word: "יָם", img: "https://i.ibb.co/bMvPTrbv/yam.png" },
+                { word: "כַּד", img: "https://i.ibb.co/LXD3tzgF/kad.png" },
+                { word: "כַּף", img: "https://i.ibb.co/Pz9p3PNL/kaf.png" },
+                { word: "כַּר", img: "https://i.ibb.co/spB55j14/kar2.png" },
+                { word: "פַּר", img: "https://i.ibb.co/S4PvgfcQ/par.png" },
+                { word: "פַּס", img: "https://i.ibb.co/RT23zyFt/pas.png" },
+                { word: "צָב", img: "https://i.ibb.co/GfmDxqfb/tzav.png" },
+                { word: "שַׂק", img: "https://i.ibb.co/NgxBC8DH/sak.png" },
+                { word: "דַף", img: "https://i.ibb.co/FMgnjJm/daf.png" }
+            ],
+            2: [
+                { word: "מָרָק", img: "https://i.ibb.co/21NV467q/25.png" },
+                { word: "גָמָל", img: "https://i.ibb.co/20qGtzFz/26.png" },
+                { word: "בַּלָשׁ", img: "https://i.ibb.co/KzfbhrdB/24.png" },
+                { word: "בָּרָק", img: "https://i.ibb.co/YSbrbq5/23.png" },
+                { word: "בָּחַשׁ", img: "https://i.ibb.co/JNG64X7/22.png" },
+                { word: "חָלַם", img: "https://i.ibb.co/RpZMFrNS/21.png" },
+                { word: "קָשַׁר", img: "https://i.ibb.co/TMF9vsHF/20.png" },
+                { word: "מָחַק", img: "https://i.ibb.co/VYNckdnc/19.png" },
+                { word: "מָרַח", img: "https://i.ibb.co/tPW3968r/18.png" },
+                { word: "גָלַשׁ", img: "https://i.ibb.co/HLxVJ40g/17.png" },
+                { word: "רָשַׁם", img: "https://i.ibb.co/chs8GP0y/16.png" },
+                { word: "קַבַּבּ", img: "https://i.ibb.co/N6SPcG8d/15.png" },
+                { word: "עֲגָלָה", img: "https://i.ibb.co/SwXXDdH5/38.png" },
+                { word: "מַתָנָה", img: "https://i.ibb.co/LzBBv1cj/37.png" },
+                { word: "מַטָרָה", img: "https://i.ibb.co/Kxz9Mwdx/36.png" },
+                { word: "סָבְתָא", img: "https://i.ibb.co/Hf7L7ktV/35.png" },
+                { word: "תַחֲנָה", img: "https://i.ibb.co/cSbVpYKq/34.png" },
+                { word: "נַעַץ", img: "https://i.ibb.co/1GCjFWBj/image.png" },
+                { word: "חָלָב", img: "https://i.ibb.co/jPRTVsxb/12.png" },
+                { word: "פָּנָס", img: "https://i.ibb.co/7xGWPJnP/11.png" },
+                { word: "נַעַל", img: "https://i.ibb.co/HLvQDt6J/1.png" },
+                { word: "שַׁעַר", img: "https://i.ibb.co/xqcKGD1R/10.png" },
+                { word: "גַנָב", img: "https://i.ibb.co/bjvD7rZz/4.png" },
+                { word: "נָחָשׁ", img: "https://i.ibb.co/rGK41YFg/3.png" },
+                { word: "נָהָר", img: "https://i.ibb.co/zhpwxZ5q/2.png" },
+                { word: "בָּנָנָה", img: "https://i.ibb.co/6GWPGPg/32.png" },
+                { word: "זַחַל", img: "https://i.ibb.co/8nbX3H1s/48.png" }
+            ],
+            3: [
+                { word: "עַקְרָב", img: "https://i.ibb.co/yF7z28sc/52.png" },
+                { word: "סַרְטָן", img: "https://i.ibb.co/rfKD9HD5/51.png" },
+                { word: "בַּרְוָז", img: "https://i.ibb.co/VY1dhNnV/2.png" },
+                { word: "עַכְבָּר", img: "https://i.ibb.co/XxmwkJYr/1.png" },
+                { word: "אַרְנָב", img: "https://i.ibb.co/FCjXx4G/image.png" },
+                { word: "גַלְגַל", img: "https://i.ibb.co/dwfsr9p2/27.png" },
+                { word: "פַּרְפַּר", img: "https://i.ibb.co/67F92sLV/14.png" },
+                { word: "טַבַּעַת", img: "https://i.ibb.co/LhbBg8yt/41.png" },
+                { word: "צַלַחַת", img: "https://i.ibb.co/0pMzBzR4/40.png" },
+                { word: "מַחְבַת", img: "https://i.ibb.co/hF58cV9j/39.png" },
+                { word: "אָנָנָס", img: "https://i.ibb.co/d0z6L43j/33.png" },
+                { word: "קַלְמָר", img: "https://i.ibb.co/CsVQs96L/42.png" },
+                { word: "סַרְבָּל", img: "https://i.ibb.co/sdCT1K8T/50.png" },
+                { word: "מַלְאָךְ", img: "https://i.ibb.co/FbXnbwWh/49.png" },
+                { word: "סַפְסָל", img: "https://i.ibb.co/2YhfK2tj/47.png" },
+                { word: "סַנְדָל", img: "https://i.ibb.co/SwZTHcxG/46.png" },
+                { word: "כַּפְכַּף", img: "https://i.ibb.co/G3BRZLYm/45.png" },
+                { word: "שַׁחְמָט", img: "https://i.ibb.co/mCYCkyCL/44.png" },
+                { word: "רַקְדָן", img: "https://i.ibb.co/bMjtQLJ6/43.png" }
+            ]
+        };
+
+        let currentLevel = 1;
+        let revealedCount = 0;
+        let deckPool = [];
+
+        // פונקציה המופעלת בעת בחירת רמה ממסך הפתיחה
+        function selectLevel(level) {
+            currentLevel = level;
+            document.getElementById('levelSelection').style.display = 'none';
+            
+            const gameArea = document.getElementById('gameArea');
+            gameArea.style.display = 'flex';
+            
+            // אתחול המאגר עבור הרמה החדשה
+            deckPool = [];
+            initGame();
+        }
+
+        // פונקציה לחזרה למסך בחירת הרמות
+        function returnToLevels() {
+            document.getElementById('gameArea').style.display = 'none';
+            document.getElementById('levelSelection').style.display = 'flex';
+            // איפוס מאגר כדי שבפעם הבאה ייבחר סט מילים רענן
+            deckPool = [];
+        }
+
+        function initGame() {
+            revealedCount = 0;
+            const retryBtn = document.getElementById('retryBtn');
+            retryBtn.classList.remove('highlight');
+            
+            const grid = document.getElementById('gameGrid');
+            grid.innerHTML = '';
+            
+            const masterList = levelsData[currentLevel];
+
+            // אם נגמרו הקלפים בקופה, נערבב אותם מחדש
+            if (deckPool.length < 6) {
+                deckPool = [...masterList].sort(() => 0.5 - Math.random());
+            }
+            
+            // לוקחים 6 קלפים מהקופה
+            const selected = deckPool.splice(0, 6);
+
+            // יצירת הכרטיסים במסך
+            selected.forEach((item, index) => {
+                const container = document.createElement('div');
+                container.className = 'scratch-card-container';
+                container.id = `card-${index}`;
+                
+                container.innerHTML = `
+                    <div class="card-under-layer">
+                        <div class="small-word">${item.word}</div>
+                        <div class="image-wrapper">
+                            <img class="card-image" src="${item.img}" onerror="this.src='https://placehold.co/200x200/f0f7f4/8dd3c7?text=?'">
+                        </div>
+                    </div>
+                    <canvas class="scratch-canvas"></canvas>
+                `;
+                
+                grid.appendChild(container);
+                setupScratchCard(container, container.querySelector('canvas'), item.word);
+            });
+        }
+
+        function setupScratchCard(container, canvas, word) {
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            
+            // קביעת רזולוציה פנימית לקנבס 
+            canvas.width = 300; 
+            canvas.height = 300;
+            
+            // צביעת הרקע (השכבה שצריך לגרד)
+            ctx.fillStyle = '#b3cde3'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // קביעת גודל פונט אחיד לכל המילים (לפני הגירוד)
+            ctx.font = '900 52px "Rubik", sans-serif'; 
+            
+            // ציור המילה על שכבת הגירוד
+            ctx.fillStyle = '#2c3e50';
+            ctx.textAlign = 'center'; 
+            ctx.textBaseline = 'middle';
+            ctx.fillText(word, canvas.width / 2, canvas.height / 2);
+            
+            let isDrawing = false;
+            let isRevealed = false;
+            let scratchCounter = 0;
+            let lastX, lastY;
+            
+            // פונקציית הגירוד בפועל
+            function scratch(x, y) {
+                if (isRevealed) return;
+                
+                // הופך את הציור למחיקה
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.lineWidth = 50; 
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                
+                // התאמת הקואורדינטות מגודל התצוגה לגודל הפנימי של הקנבס
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                const adjustedX = x * scaleX;
+                const adjustedY = y * scaleY;
+
+                ctx.beginPath();
+                if (lastX !== undefined && lastY !== undefined) {
+                    ctx.moveTo(lastX, lastY);
+                } else {
+                    ctx.moveTo(adjustedX, adjustedY);
+                }
+                ctx.lineTo(adjustedX, adjustedY);
+                ctx.stroke();
+                
+                lastX = adjustedX;
+                lastY = adjustedY;
+                
+                // בדיקת חשיפה כל כמה תנועות כדי לחסוך משאבים
+                scratchCounter++;
+                if (scratchCounter % 4 === 0) {
+                    checkReveal();
+                }
+            }
+
+            function stopScratching() {
+                isDrawing = false;
+                lastX = undefined;
+                lastY = undefined;
+            }
+
+            function checkReveal() {
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                let transparentPixels = 0;
+                
+                // עוברים על הפיקסלים בקפיצות כדי לבדוק שקיפות (ייעול ביצועים)
+                for (let i = 3; i < imgData.data.length; i += 16) {
+                    if (imgData.data[i] === 0) transparentPixels++;
+                }
+                const totalSampled = imgData.data.length / 16;
+                
+                // אם גורד יותר מ-45% מהכרטיס, נחשוף אותו לגמרי
+                if (transparentPixels / totalSampled > 0.45) {
+                    isRevealed = true;
+                    canvas.classList.add('hidden');
+                    container.classList.add('revealed'); 
+                    
+                    revealedCount++;
+                    
+                    // בדיקה אם כל ה-6 נחשפו
+                    if (revealedCount === 6) {
+                        setTimeout(() => {
+                            // הפעלת קונפטי צבעוני
+                            confetti({ 
+                                particleCount: 200, 
+                                spread: 100, 
+                                origin: { y: 0.6 },
+                                zIndex: 100
+                            });
+                            // הבלטת כפתור משחק חדש
+                            document.getElementById('retryBtn').classList.add('highlight');
+                        }, 400);
+                    }
+                }
+            }
+
+            // אירועי עכבר
+            canvas.addEventListener('mousedown', (e) => { 
+                isDrawing = true; 
+                scratch(e.offsetX, e.offsetY); 
+            });
+            canvas.addEventListener('mousemove', (e) => { 
+                if (isDrawing) scratch(e.offsetX, e.offsetY); 
+            });
+            window.addEventListener('mouseup', stopScratching);
+            canvas.addEventListener('mouseleave', stopScratching);
+            
+            // אירועי מסך מגע (טלפונים וטאבלטים)
+            canvas.addEventListener('touchstart', (e) => { 
+                isDrawing = true; 
+                const rect = canvas.getBoundingClientRect();
+                scratch(e.touches[0].clientX - rect.left, e.touches[0].clientY - rect.top);
+                e.preventDefault(); // מניעת גלילת המסך
+            }, { passive: false });
+            
+            canvas.addEventListener('touchmove', (e) => { 
+                if (isDrawing) {
+                    const rect = canvas.getBoundingClientRect();
+                    scratch(e.touches[0].clientX - rect.left, e.touches[0].clientY - rect.top);
+                    e.preventDefault();
+                }
+            }, { passive: false });
+            
+            window.addEventListener('touchend', stopScratching);
+            canvas.addEventListener('touchcancel', stopScratching);
+        }
+    </script>
+</body>
+</html>
